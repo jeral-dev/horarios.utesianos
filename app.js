@@ -98,6 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         applyThemeMode();
         applyHeaderStyle();
+        applyPalette();
     }
 
     function loadFromStorage() {
@@ -129,13 +130,94 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function getContrastColor(hexColor) {
-        const clean = (hexColor || '#4D5D43').replace('#', '');
-        const r = parseInt(clean.slice(0, 2), 16) || 0;
-        const g = parseInt(clean.slice(2, 4), 16) || 0;
-        const b = parseInt(clean.slice(4, 6), 16) || 0;
-        const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-        return yiq >= 145 ? '#263021' : '#FDFBF7';
+    const INK_DARK = '#111711';
+    const INK_LIGHT = '#FDFBF7';
+
+    function normalizeHex(value, fallback = DEFAULT_STYLE.colorPresencialOverride) {
+        let hex = String(value || '').trim().replace('#', '');
+        if (hex.length === 3) {
+            hex = hex.split('').map(ch => ch + ch).join('');
+        }
+        if (!/^[0-9a-fA-F]{6}$/.test(hex)) return fallback;
+        return `#${hex.toUpperCase()}`;
+    }
+
+    function hexToRgb(hex) {
+        const clean = normalizeHex(hex).slice(1);
+        return {
+            r: parseInt(clean.slice(0, 2), 16),
+            g: parseInt(clean.slice(2, 4), 16),
+            b: parseInt(clean.slice(4, 6), 16)
+        };
+    }
+
+    function rgbToHex({ r, g, b }) {
+        const toHex = value => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+    }
+
+    // weightA = proporción del primer color (0..1)
+    function mixColors(colorA, colorB, weightA) {
+        const a = hexToRgb(colorA);
+        const b = hexToRgb(colorB);
+        const w = Math.max(0, Math.min(1, weightA));
+        return rgbToHex({
+            r: a.r * w + b.r * (1 - w),
+            g: a.g * w + b.g * (1 - w),
+            b: a.b * w + b.b * (1 - w)
+        });
+    }
+
+    function getLuminance(hex) {
+        const { r, g, b } = hexToRgb(hex);
+        const channel = value => {
+            const s = value / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    }
+
+    function getContrastRatio(colorA, colorB) {
+        const l1 = getLuminance(colorA);
+        const l2 = getLuminance(colorB);
+        const lighter = Math.max(l1, l2);
+        const darker = Math.min(l1, l2);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    function pickTextColor(background, darkText = INK_DARK, lightText = INK_LIGHT) {
+        return getContrastRatio(darkText, background) >= getContrastRatio(lightText, background)
+            ? darkText
+            : lightText;
+    }
+
+    function pickGradientText(colorA, colorB) {
+        const darkScore = Math.min(getContrastRatio(INK_DARK, colorA), getContrastRatio(INK_DARK, colorB));
+        const lightScore = Math.min(getContrastRatio(INK_LIGHT, colorA), getContrastRatio(INK_LIGHT, colorB));
+        return darkScore >= lightScore ? INK_DARK : INK_LIGHT;
+    }
+
+    // Ajusta un color hacia claro/oscuro hasta alcanzar el contraste mínimo
+    // frente a todas las superficies indicadas.
+    function ensureContrast(color, backgrounds, targetRatio, direction) {
+        const normalized = normalizeHex(color);
+        const surfaces = backgrounds.map(bg => normalizeHex(bg));
+        const minContrast = candidate => Math.min(...surfaces.map(bg => getContrastRatio(candidate, bg)));
+
+        if (minContrast(normalized) >= targetRatio) return normalized;
+
+        let endpoint = direction;
+        if (!endpoint) {
+            const avgLum = surfaces.reduce((sum, bg) => sum + getLuminance(bg), 0) / surfaces.length;
+            endpoint = avgLum > 0.4 ? 'dark' : 'light';
+        }
+        const target = endpoint === 'light' ? '#FFFFFF' : '#000000';
+
+        for (let step = 1; step <= 20; step++) {
+            const candidate = mixColors(target, normalized, step / 20);
+            if (minContrast(candidate) >= targetRatio) return candidate;
+        }
+        return target;
     }
 
     function applyThemeMode() {
@@ -145,14 +227,148 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function applyPalette() {
+        const root = document.documentElement;
+        const base = normalizeHex(state.colorPresencialOverride, DEFAULT_STYLE.colorPresencialOverride);
+        const accent = state.modoEstilo === 'solido'
+            ? base
+            : normalizeHex(state.colorVirtualOverride, DEFAULT_STYLE.colorVirtualOverride);
+        const isDark = Boolean(state.darkMode);
+
+        // Superficies y bordes
+        const bgPaper = isDark ? mixColors('#0D100D', base, 0.90) : mixColors('#FFFFFF', base, 0.94);
+        const bgPanel = isDark ? mixColors('#121712', base, 0.84) : mixColors('#FFFFFF', base, 0.88);
+        const bgCard = isDark ? mixColors('#0F140F', base, 0.88) : mixColors('#FFFFFF', base, 0.965);
+        const surfaceCream = isDark ? mixColors('#1A211A', base, 0.74) : mixColors('#FFFFFF', base, 0.80);
+        const sageSoft = isDark ? mixColors('#1B231B', base, 0.58) : mixColors('#FFFFFF', base, 0.64);
+        const rowHover = isDark ? mixColors(bgCard, base, 0.74) : mixColors('#FFFFFF', base, 0.91);
+        const inputBg = isDark ? mixColors('#0A0E0A', base, 0.85) : mixColors('#FFFFFF', base, 0.97);
+        const borderRaw = isDark ? mixColors(bgCard, base, 0.60) : mixColors('#FFFFFF', base, 0.70);
+        const borderColor = ensureContrast(
+            borderRaw,
+            [bgCard, bgPanel],
+            isDark ? 1.4 : 1.25,
+            isDark ? 'light' : 'dark'
+        );
+
+        // Textos
+        const textMainRaw = isDark ? mixColors('#EEF3EE', base, 0.92) : mixColors('#20261F', base, 0.90);
+        const textMain = ensureContrast(
+            textMainRaw,
+            [bgPaper, bgPanel, bgCard, inputBg],
+            7,
+            isDark ? 'light' : 'dark'
+        );
+        const textMutedRaw = isDark ? mixColors('#A9B6AC', base, 0.84) : mixColors('#5A655B', base, 0.86);
+        const textMuted = ensureContrast(
+            textMutedRaw,
+            [bgPaper, bgPanel, bgCard, inputBg],
+            4.5,
+            isDark ? 'light' : 'dark'
+        );
+        const titleColor = ensureContrast(
+            accent,
+            [bgPanel, surfaceCream, bgCard, bgPaper],
+            4.5,
+            isDark ? 'light' : 'dark'
+        );
+
+        // Foco de inputs y controles
+        const focusRaw = mixColors(base, accent, 0.5);
+        const focusColor = ensureContrast(
+            focusRaw,
+            [inputBg, bgCard, bgPanel, bgPaper],
+            3,
+            isDark ? 'light' : 'dark'
+        );
+
+        // Botones: primario con acento, secundario con color base
+        let btnPrimaryBg = accent;
+        let btnSecondaryBg = base;
+        if (isDark) {
+            btnPrimaryBg = ensureContrast(mixColors(accent, '#FFFFFF', 0.88), [bgPanel], 2.2, 'light');
+            btnSecondaryBg = ensureContrast(mixColors(base, '#FFFFFF', 0.88), [bgPanel], 2.2, 'light');
+        } else {
+            btnPrimaryBg = ensureContrast(accent, [bgPanel], 1.25, 'dark');
+            btnSecondaryBg = ensureContrast(base, [bgPanel], 1.25, 'dark');
+        }
+        if (state.modoEstilo === 'solido') {
+            // En modo sólido base y acento son el mismo color: suavizamos el
+            // botón secundario para conservar la jerarquía visual.
+            btnSecondaryBg = mixColors(base, '#FFFFFF', 0.60);
+            if (!isDark) btnSecondaryBg = ensureContrast(btnSecondaryBg, [bgPanel], 1.25, 'dark');
+        }
+        const btnPrimaryText = pickTextColor(btnPrimaryBg);
+        const btnSecondaryText = pickTextColor(btnSecondaryBg);
+
+        // Encabezados de día y píldora de estado
+        const dayText = pickTextColor(sageSoft);
+        const pillText = dayText;
+
+        // Badges de modalidad (siempre legibles sobre su propia píldora)
+        const badgePresencialBg = mixColors('#FFFFFF', base, 0.66);
+        const badgePresencialText = ensureContrast(
+            mixColors(accent, '#000000', 0.85),
+            [badgePresencialBg],
+            4.5,
+            'dark'
+        );
+        const badgeVirtualBg = mixColors('#FFFFFF', accent, 0.76);
+        const badgeVirtualText = ensureContrast(
+            mixColors(accent, '#000000', 0.75),
+            [badgeVirtualBg],
+            4.5,
+            'dark'
+        );
+
+        // Sombra
+        const shadowBase = mixColors(accent, '#000000', 0.70);
+        const shadowRgb = hexToRgb(shadowBase);
+        const shadowSoft = isDark
+            ? '0 12px 30px -14px rgba(0, 0, 0, 0.65)'
+            : `0 10px 28px -14px rgba(${shadowRgb.r}, ${shadowRgb.g}, ${shadowRgb.b}, 0.28)`;
+
+        const tokens = {
+            '--bg-paper': bgPaper,
+            '--bg-panel': bgPanel,
+            '--bg-card': bgCard,
+            '--surface-cream': surfaceCream,
+            '--sage-soft': sageSoft,
+            '--sage-mid': focusColor,
+            '--olive-dark': titleColor,
+            '--text-main': textMain,
+            '--text-muted': textMuted,
+            '--border-color': borderColor,
+            '--input-bg': inputBg,
+            '--row-hover': rowHover,
+            '--shadow-soft': shadowSoft,
+            '--btn-primary-bg': btnPrimaryBg,
+            '--btn-primary-text': btnPrimaryText,
+            '--btn-secondary-bg': btnSecondaryBg,
+            '--btn-secondary-text': btnSecondaryText,
+            '--day-text': dayText,
+            '--pill-text': pillText,
+            '--badge-presencial-bg': badgePresencialBg,
+            '--badge-presencial-text': badgePresencialText,
+            '--badge-virtual-bg': badgeVirtualBg,
+            '--badge-virtual-text': badgeVirtualText
+        };
+
+        Object.entries(tokens).forEach(([name, value]) => root.style.setProperty(name, value));
+    }
+
     function applyHeaderStyle() {
         if (!headerElement) return;
+        const base = normalizeHex(state.colorPresencialOverride, DEFAULT_STYLE.colorPresencialOverride);
+        const accent = state.modoEstilo === 'solido'
+            ? base
+            : normalizeHex(state.colorVirtualOverride, DEFAULT_STYLE.colorVirtualOverride);
         if (state.modoEstilo === 'solido') {
-            headerElement.style.background = state.colorPresencialOverride;
-            headerElement.style.color = getContrastColor(state.colorPresencialOverride);
+            headerElement.style.background = base;
+            headerElement.style.color = pickTextColor(base);
         } else {
-            headerElement.style.background = `linear-gradient(${state.gradDirection}, ${state.colorPresencialOverride}, ${state.colorVirtualOverride})`;
-            headerElement.style.color = getContrastColor(state.colorPresencialOverride);
+            headerElement.style.background = `linear-gradient(${state.gradDirection}, ${base}, ${accent})`;
+            headerElement.style.color = pickGradientText(base, accent);
         }
     }
 
@@ -359,7 +575,9 @@ document.addEventListener('DOMContentLoaded', () => {
     colorSolid?.addEventListener('input', (e) => {
         state.modoEstilo = 'solido';
         state.colorPresencialOverride = e.target.value;
+        if (gradColor1) gradColor1.value = state.colorPresencialOverride;
         applyHeaderStyle();
+        applyPalette();
         saveToStorage();
     });
 
@@ -368,7 +586,9 @@ document.addEventListener('DOMContentLoaded', () => {
         state.colorPresencialOverride = gradColor1?.value || DEFAULT_STYLE.colorPresencialOverride;
         state.colorVirtualOverride = gradColor2?.value || DEFAULT_STYLE.colorVirtualOverride;
         state.gradDirection = gradDirection?.value || DEFAULT_STYLE.gradDirection;
+        if (colorSolid) colorSolid.value = state.colorPresencialOverride;
         applyHeaderStyle();
+        applyPalette();
         saveToStorage();
     }
 
@@ -379,6 +599,7 @@ document.addEventListener('DOMContentLoaded', () => {
     btnDarkMode?.addEventListener('click', () => {
         state.darkMode = !state.darkMode;
         applyThemeMode();
+        applyPalette();
         saveToStorage();
     });
 
