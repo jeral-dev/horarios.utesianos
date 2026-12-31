@@ -14,6 +14,16 @@
     --input-bg: #FFFFFF;
     --row-hover: #F4EFE4;
     --shadow-soft: 0 10px 28px -14px rgba(53, 64, 46, 0.25);
+    --btn-primary-bg: var(--olive-dark);
+    --btn-primary-text: #FDFBF7;
+    --btn-secondary-bg: var(--sage-mid);
+    --btn-secondary-text: #FDFBF7;
+    --day-text: var(--text-main);
+    --pill-text: var(--text-main);
+    --badge-presencial-bg: #dce8d3;
+    --badge-presencial-text: #36472c;
+    --badge-virtual-bg: #ece5d5;
+    --badge-virtual-text: #5c4f38;
 }
 
 body.dark-mode {
@@ -90,7 +100,7 @@ body {
     padding: 3px 9px;
     border-radius: 999px;
     background: var(--sage-soft);
-    color: var(--text-main);
+    color: var(--pill-text, var(--text-main));
 }
 
 .form-group { margin-bottom: 12px; flex: 1; }
@@ -116,6 +126,11 @@ body {
     font-family: inherit;
     font-size: 13px;
     outline: none;
+}
+
+.form-group input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.78;
 }
 
 .form-group input:focus,
@@ -144,15 +159,19 @@ body {
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
-    background: var(--olive-dark);
-    color: #FDFBF7;
+    background: var(--btn-primary-bg, var(--olive-dark));
+    color: var(--btn-primary-text, #FDFBF7);
     transition: transform 0.12s ease, opacity 0.15s ease;
 }
 
 .btn:hover { opacity: 0.92; }
 .btn:active { transform: scale(0.98); }
 
-.btn-secondary { background: var(--sage-mid); margin-top: 4px; }
+.btn-secondary {
+    background: var(--btn-secondary-bg, var(--sage-mid));
+    color: var(--btn-secondary-text, #FDFBF7);
+    margin-top: 4px;
+}
 .btn-ghost { background: transparent; color: var(--text-muted); border: 1.5px dashed var(--border-color); }
 .btn-outline { background: var(--surface-cream); color: var(--text-main); border: 1.5px solid var(--border-color); }
 .btn-danger-outline { background: transparent; color: #9f3a3a; border: 1.5px solid #d7a6a6; }
@@ -228,7 +247,7 @@ body {
 
 .day-header-row td {
     background: var(--sage-soft);
-    color: var(--text-main);
+    color: var(--day-text, var(--text-main));
     font-family: 'Fredoka', sans-serif;
     font-size: 13px;
     padding: 8px 14px;
@@ -242,10 +261,17 @@ body {
     border-radius: 999px;
     font-size: 11px;
     font-weight: 700;
+    border: 1px solid var(--border-color);
 }
 
-.badge-presencial { background: #dce8d3; color: #36472c; }
-.badge-virtual { background: #ece5d5; color: #5c4f38; }
+.badge-presencial {
+    background: var(--badge-presencial-bg, #dce8d3);
+    color: var(--badge-presencial-text, #36472c);
+}
+.badge-virtual {
+    background: var(--badge-virtual-bg, #ece5d5);
+    color: var(--badge-virtual-text, #5c4f38);
+}
 
 .action-btns { display: flex; gap: 6px; }
 
