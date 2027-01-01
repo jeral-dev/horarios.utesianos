@@ -228,7 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function applyPalette() {
-        const root = document.documentElement;
+        const body = document.body;
         const base = normalizeHex(state.colorPresencialOverride, DEFAULT_STYLE.colorPresencialOverride);
         const accent = state.modoEstilo === 'solido'
             ? base
@@ -354,7 +354,7 @@ document.addEventListener('DOMContentLoaded', () => {
             '--badge-virtual-text': badgeVirtualText
         };
 
-        Object.entries(tokens).forEach(([name, value]) => root.style.setProperty(name, value));
+        Object.entries(tokens).forEach(([name, value]) => body.style.setProperty(name, value));
     }
 
     function applyHeaderStyle() {
@@ -546,11 +546,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const badgeClass = esPresencial ? 'badge-presencial' : 'badge-virtual';
 
                 row.innerHTML = `
-                    <td><strong>${escapeHtml(m.nombre)}</strong></td>
-                    <td>${escapeHtml(m.hora)}</td>
-                    <td>${escapeHtml(m.aula)}</td>
-                    <td><span class="${badgeClass}">${escapeHtml(m.modalidad)}</span></td>
-                    <td class="action-cell">
+                    <td data-label="Asignatura"><strong>${escapeHtml(m.nombre)}</strong></td>
+                    <td data-label="Hora">${escapeHtml(m.hora)}</td>
+                    <td data-label="Aula">${escapeHtml(m.aula)}</td>
+                    <td data-label="Modalidad"><span class="${badgeClass}">${escapeHtml(m.modalidad)}</span></td>
+                    <td class="action-cell" data-label="Acciones">
                         <div class="action-btns">
                             <button type="button" class="icon-btn edit" data-id="${m.id}">Editar</button>
                             <button type="button" class="icon-btn delete" data-id="${m.id}">✕</button>
